@@ -1,0 +1,57 @@
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Next.js
+.next/
+out/
+
+# Build outputs and caches
+dist/
+build/
+.turbo/
+coverage/
+
+# Generated Prisma client
+packages/database/generated/
+
+# Prisma and AI coding-agent tooling
+packages/database/.agents/
+packages/database/.claude/
+packages/database/.windsurf/
+
+# Duplicate local provisioning package
+dinesync-manager-provision/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE and operating system
+.DS_Store
+.idea/
+
+# Deployment
+.vercel/
+
+# Local temporary files
+*.tmp
+*.swp

@@ -1,0 +1,194 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum RestaurantStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum RestaurantMemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum ArrivalStatus {
+  NOT_STARTED
+  TRACKING
+  APPROACHING
+  NEARBY
+  ARRIVED
+}
+
+model User {
+  id                    String           @id @default(uuid())
+  name                  String
+  email                 String           @unique
+  phone                 String?          @unique
+  passwordHash          String?
+  status                UserStatus       @default(ACTIVE)
+  restaurantMemberships RestaurantMember[]
+  sessions              UserSession[]
+  reservations          Reservation[]
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([status])
+  @@map("users")
+}
+
+model Restaurant {
+  id          String           @id @default(uuid())
+  name        String
+  slug        String           @unique
+  description String?
+  status      RestaurantStatus @default(ACTIVE)
+  members     RestaurantMember[]
+  locations   RestaurantLocation[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status])
+  @@map("restaurants")
+}
+
+model RestaurantMember {
+  id           String               @id @default(uuid())
+  userId       String
+  restaurantId String
+  role         RestaurantMemberRole @default(STAFF)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId, role])
+  @@map("restaurant_members")
+}
+
+model RestaurantLocation {
+  id           String   @id @default(uuid())
+  restaurantId String
+  name         String
+  address      String
+  city         String
+  state        String
+  country      String
+  postalCode   String?
+  latitude     Float
+  longitude    Float
+  isPrimary    Boolean  @default(false)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  reservations Reservation[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([restaurantId])
+  @@index([latitude, longitude])
+  @@map("restaurant_locations")
+}
+
+model UserSession {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  userAgent  String?
+  ipAddress  String?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+/// A customer's table reservation at a specific restaurant location.
+model Reservation {
+  id                        String            @id @default(uuid())
+  userId                    String
+  restaurantLocationId      String
+  scheduledAt               DateTime
+  partySize                 Int
+  status                    ReservationStatus @default(PENDING)
+  arrivalStatus             ArrivalStatus      @default(NOT_STARTED)
+  locationTrackingConsentAt DateTime?
+  specialRequest            String?
+  confirmedAt               DateTime?
+  cancelledAt               DateTime?
+  user                      User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  restaurantLocation        RestaurantLocation @relation(fields: [restaurantLocationId], references: [id], onDelete: Restrict)
+  locationUpdates            ReservationLocationUpdate[]
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+
+  @@index([userId, scheduledAt])
+  @@index([restaurantLocationId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@index([arrivalStatus, updatedAt])
+  @@map("reservations")
+}
+
+/// Append-only GPS samples, routing results, and arrival predictions.
+model ReservationLocationUpdate {
+  id                     String    @id @default(uuid())
+  reservationId          String
+  latitude               Float
+  longitude              Float
+  accuracyMeters         Float?
+  speedMetersPerSecond   Float?
+  headingDegrees         Float?
+
+  // Straight-line GPS distance.
+  distanceMeters         Float?
+
+  // Existing baseline ETA.
+  estimatedTravelMinutes Int?
+  estimatedArrivalAt     DateTime?
+
+  // TomTom road-routing results.
+  roadDistanceMeters             Int?
+  trafficAwareDurationSeconds    Int?
+  noTrafficDurationSeconds       Int?
+  trafficDelaySeconds            Int?
+  trafficLevel                   String?
+  routingCalculatedAt            DateTime?
+
+  // Random Forest arrival prediction.
+  mlPredictedTravelMinutes       Float?
+  mlEstimatedArrivalAt           DateTime?
+  mlModelUsesSyntheticData       Boolean?
+
+  recordedAt             DateTime  @default(now())
+  reservation            Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  createdAt              DateTime  @default(now())
+
+  @@index([reservationId, recordedAt])
+  @@map("reservation_location_updates")
+}
